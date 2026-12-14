@@ -51,8 +51,35 @@ def convert_to_csv(data):
         writer.writerow([idx, h["name"], h["prev_meter"], h["curr_meter"], h["units"], h["tier"], h["rate"], h["bill"]])
     return output.getvalue().encode("utf-8")
 
+# ฟังก์ชันแสดงกล่องเงื่อนไขและขั้นตอนการทำงานของระบบ
+def render_system_rules():
+    st.subheader("📖 เงื่อนไขและหลักการทำงานของระบบ")
+    
+    col_r1, col_r2 = st.columns(2)
+    with col_r1:
+        st.markdown("#### 1. เกณฑ์อัตราค่าไฟฟ้า (แบบอัตราก้าวหน้า)")
+        st.table([
+            {"ระดับการใช้ไฟ": "🟢 ระดับที่ 1 (ใช้น้อย)", "จำนวนหน่วย (หน่วย)": "0 – 50 หน่วย", "อัตราค่าไฟ": "3.00 บาท / หน่วย"},
+            {"ระดับการใช้ไฟ": "🟡 ระดับที่ 2 (ปานกลาง)", "จำนวนหน่วย (หน่วย)": "51 – 150 หน่วย", "อัตราค่าไฟ": "4.00 บาท / หน่วย"},
+            {"ระดับการใช้ไฟ": "🔴 ระดับที่ 3 (ใช้เยอะ)", "จำนวนหน่วย (หน่วย)": "มากกว่า 150 หน่วย", "อัตราค่าไฟ": "5.00 บาท / หน่วย"},
+        ])
+        st.caption("สูตรคำนวณ: `ยอดชำระ (บาท) = (มิเตอร์ปัจจุบัน - มิเตอร์เดือนก่อน) × อัตราค่าไฟตามเกณฑ์`")
+
+    with col_r2:
+        st.markdown("#### 2. เงื่อนไขการตรวจสอบและขั้นตอนการทำงาน")
+        st.markdown("""
+        * **เงื่อนไขตรวจสอบข้อมูล (Validation):**
+          1. ชื่อเจ้าของบ้านต้องไม่เว้นว่าง
+          2. เลขมิเตอร์เดือนปัจจุบัน **ต้องมากกว่าหรือเท่ากับ** เดือนก่อนเสมอ (ป้องกันหน่วยติดลบ)
+        * **ขั้นตอนการทำงานของระบบ (Workflow):**
+          1. **รับข้อมูล:** กรอกชื่อและเลขมิเตอร์ผ่านแถบเมนูด้านซ้าย
+          2. **ประมวลผล:** ระบบคำนวณส่วนต่างหน่วยไฟและคัดแยกเรทราคาอัตโนมัติ
+          3. **บันทึกถาวร:** จัดเก็บข้อมูลลงฐานข้อมูลไฟล์ JSON (`houses_data.json`)
+          4. **สรุปผล & ส่งออก:** แสดงตาราง กราฟเปรียบเทียบ และส่งออกเป็นไฟล์ Excel/CSV ได้ทันที
+        """)
+
 # ==========================================
-# 2. ตั้งค่าหน้าเว็บและระบบสลับโหมด ขาว-ดำ (แก้ไขสีช่องกรอกแล้ว)
+# 2. ตั้งค่าหน้าเว็บและระบบสลับโหมด ขาว-ดำ
 # ==========================================
 st.set_page_config(page_title="Smart Electric Dashboard", page_icon="⚡", layout="wide")
 
@@ -63,22 +90,21 @@ with st.sidebar:
     dark_mode = st.toggle("🌙 โหมดพื้นหลังสีดำ (Dark Mode)", value=False)
     st.divider()
 
-# กำหนดชุดสีให้สัมพันธ์กันทุกองค์ประกอบ
 if dark_mode:
     bg_main = "#0f172a"
     bg_sidebar = "#1e293b"
     bg_card = "#1e293b"
-    bg_input = "#334155"       # สีพื้นหลังช่องกรอกข้อมูลในโหมดมืด
+    bg_input = "#334155"
     border_card = "#475569"
     text_main = "#f8fafc"
     text_sub = "#cbd5e1"
     code_bg = "#334155"
-    code_text = "#38bdf8"      # สีตัวเลขเรทราคาให้เด่นชัดในโหมดมืด
+    code_text = "#38bdf8"
 else:
     bg_main = "#ffffff"
     bg_sidebar = "#f1f5f9"
     bg_card = "#f8fafc"
-    bg_input = "#ffffff"       # สีพื้นหลังช่องกรอกข้อมูลในโหมดสว่าง
+    bg_input = "#ffffff"
     border_card = "#cbd5e1"
     text_main = "#0f172a"
     text_sub = "#475569"
@@ -87,7 +113,6 @@ else:
 
 st.markdown(f"""
 <style>
-    /* พื้นหลังหลักและแถบด้านข้าง */
     .stApp, header[data-testid="stHeader"] {{
         background-color: {bg_main};
         color: {text_main};
@@ -95,13 +120,9 @@ st.markdown(f"""
     section[data-testid="stSidebar"] {{
         background-color: {bg_sidebar};
     }}
-    
-    /* สีตัวอักษรทั่วไป */
-    h1, h2, h3, h4, p, label, li, .stMarkdown, button[data-baseweb="tab"] {{
+    h1, h2, h3, h4, p, label, li, td, th, .stMarkdown, button[data-baseweb="tab"] {{
         color: {text_main} !important;
     }}
-
-    /* แก้ไขสีช่องกรอกข้อความ ช่องตัวเลข และกล่องเลือก (Selectbox) */
     input, div[data-baseweb="input"], div[data-baseweb="base-input"], div[data-baseweb="select"] > div {{
         background-color: {bg_input} !important;
         color: {text_main} !important;
@@ -111,28 +132,21 @@ st.markdown(f"""
         color: {text_sub} !important;
         opacity: 0.7;
     }}
-    /* ปุ่ม + / - ในช่องกรอกตัวเลข */
     button[data-testid="stNumberInputStepUp"], button[data-testid="stNumberInputStepDown"] {{
         background-color: {bg_input} !important;
         color: {text_main} !important;
         border-color: {border_card} !important;
     }}
-
-    /* แก้ไขกล่องพับ (Expander: เกณฑ์อัตราค่าไฟฟ้า) */
-    details, summary {{
+    details, summary, table {{
         background-color: {bg_card} !important;
         color: {text_main} !important;
         border-color: {border_card} !important;
     }}
-
-    /* แก้ไขป้ายตัวเลขราคา (Code badge) */
     code {{
         background-color: {code_bg} !important;
         color: {code_text} !important;
         font-weight: bold;
     }}
-
-    /* การ์ดแสดงตัวเลขสรุปผล */
     div[data-testid="stMetric"] {{
         background-color: {bg_card};
         border: 1px solid {border_card};
@@ -147,8 +161,6 @@ st.markdown(f"""
     div[data-testid="stMetric"] div[data-testid="stMetricValue"] {{
         color: {text_main} !important;
     }}
-
-    /* แบนเนอร์หัวข้อหลัก */
     .main-header {{
         background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 100%);
         padding: 20px 25px;
@@ -233,10 +245,11 @@ if len(st.session_state.houses_data) > 0:
 
     st.write("")
 
-    tab1, tab2, tab3 = st.tabs([
+    tab1, tab2, tab3, tab4 = st.tabs([
         "📋 ตารางสรุปยอดและส่งออกไฟล์",
         "📈 กราฟวิเคราะห์การใช้ไฟ",
-        "🛠️ จัดการรายบ้าน (วิธีคำนวณ / แก้ไข / ลบ)"
+        "🛠️ จัดการรายบ้าน (วิธีคำนวณ / แก้ไข / ลบ)",
+        "📖 เงื่อนไขและหลักการทำงาน"
     ])
 
     # --- แท็บที่ 1: ตารางสรุปยอด ---
@@ -346,5 +359,11 @@ if len(st.session_state.houses_data) > 0:
                         save_data(st.session_state.houses_data)
                         st.toast("อัปเดตข้อมูลเรียบร้อย!", icon="✅")
                         st.rerun()
+
+    # --- แท็บที่ 4: เงื่อนไขและหลักการทำงาน ---
+    with tab4:
+        render_system_rules()
 else:
     st.info("👈 เริ่มต้นใช้งานโดยกรอกข้อมูลมิเตอร์ไฟฟ้าที่ **แถบเมนูด้านซ้ายมือ** ได้เลยครับ")
+    st.divider()
+    render_system_rules()
